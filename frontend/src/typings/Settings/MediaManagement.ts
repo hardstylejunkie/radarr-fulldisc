@@ -18,4 +18,7 @@ export default interface MediaManagement {
   importExtraFiles: boolean;
   extraFileExtensions: string;
   enableMediaInfo: boolean;
+  importDiscReleases: boolean;
+  unmonitorImportedDiscs: boolean;
+  discAutoUpgrade: boolean;
 }

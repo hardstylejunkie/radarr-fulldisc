@@ -1,21 +1,26 @@
 import PropTypes from 'prop-types';
 import React from 'react';
+import Label from 'Components/Label';
 import Button from 'Components/Link/Button';
 import Modal from 'Components/Modal/Modal';
 import ModalBody from 'Components/Modal/ModalBody';
 import ModalContent from 'Components/Modal/ModalContent';
 import ModalFooter from 'Components/Modal/ModalFooter';
 import ModalHeader from 'Components/Modal/ModalHeader';
-import { sizes } from 'Helpers/Props';
+import { kinds, sizes } from 'Helpers/Props';
 import translate from 'Utilities/String/translate';
 import MediaInfo from './Editor/MediaInfo';
+import getDiscTypeTitle from './getDiscTypeTitle';
 
 function FileDetailsModal(props) {
   const {
     isOpen,
     onModalClose,
-    mediaInfo
+    mediaInfo,
+    discType
   } = props;
+
+  const discTypeTitle = getDiscTypeTitle(discType);
 
   return (
     <Modal
@@ -31,6 +36,14 @@ function FileDetailsModal(props) {
         </ModalHeader>
 
         <ModalBody>
+          {
+            discTypeTitle ?
+              <Label kind={kinds.INFO}>
+                {discTypeTitle}
+              </Label> :
+              null
+          }
+
           <MediaInfo {...mediaInfo} />
         </ModalBody>
 
@@ -47,7 +60,8 @@ function FileDetailsModal(props) {
 FileDetailsModal.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   onModalClose: PropTypes.func.isRequired,
-  mediaInfo: PropTypes.object
+  mediaInfo: PropTypes.object,
+  discType: PropTypes.string
 };
 
 export default FileDetailsModal;

@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { Component } from 'react';
 import Icon from 'Components/Icon';
+import Label from 'Components/Label';
 import IconButton from 'Components/Link/IconButton';
 import ConfirmModal from 'Components/Modal/ConfirmModal';
 import RelativeDateCell from 'Components/Table/Cells/RelativeDateCell';
@@ -14,6 +15,7 @@ import MovieFormats from 'Movie/MovieFormats';
 import MovieLanguages from 'Movie/MovieLanguages';
 import MovieQuality from 'Movie/MovieQuality';
 import FileEditModal from 'MovieFile/Edit/FileEditModal';
+import getDiscTypeTitle from 'MovieFile/getDiscTypeTitle';
 import MediaInfo from 'MovieFile/MediaInfo';
 import * as mediaInfoTypes from 'MovieFile/mediaInfoTypes';
 import formatBytes from 'Utilities/Number/formatBytes';
@@ -88,8 +90,11 @@ class MovieFileEditorRow extends Component {
       indexerFlags,
       languages,
       dateAdded,
+      discType,
       columns
     } = this.props;
+
+    const discTypeTitle = getDiscTypeTitle(discType);
 
     const {
       isFileDetailsModalOpen,
@@ -121,6 +126,14 @@ class MovieFileEditorRow extends Component {
                   title={relativePath}
                 >
                   {relativePath}
+
+                  {
+                    discTypeTitle ?
+                      <Label kind={kinds.INFO}>
+                        {discTypeTitle}
+                      </Label> :
+                      null
+                  }
                 </TableRowCell>
               );
             }
@@ -353,6 +366,7 @@ class MovieFileEditorRow extends Component {
           isOpen={isFileDetailsModalOpen}
           onModalClose={this.onFileDetailsModalClose}
           mediaInfo={mediaInfo}
+          discType={discType}
         />
 
         <FileEditModal
@@ -390,6 +404,7 @@ MovieFileEditorRow.propTypes = {
   languages: PropTypes.arrayOf(PropTypes.object).isRequired,
   mediaInfo: PropTypes.object,
   dateAdded: PropTypes.string,
+  discType: PropTypes.string,
   columns: PropTypes.arrayOf(PropTypes.object).isRequired,
   onDeletePress: PropTypes.func.isRequired
 };

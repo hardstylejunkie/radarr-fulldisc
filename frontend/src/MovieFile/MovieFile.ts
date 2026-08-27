@@ -4,6 +4,8 @@ import { QualityModel } from 'Quality/Quality';
 import CustomFormat from 'typings/CustomFormat';
 import MediaInfo from 'typings/MediaInfo';
 
+export type DiscType = 'none' | 'blurayFolder' | 'dvdFolder' | 'iso';
+
 export interface MovieFile extends ModelBase {
   movieId: number;
   relativePath: string;
@@ -12,11 +14,13 @@ export interface MovieFile extends ModelBase {
   dateAdded: string;
   sceneName: string;
   releaseGroup: string;
+  edition: string;
   languages: Language[];
   quality: QualityModel;
   customFormats: CustomFormat[];
   customFormatScore: number;
   indexerFlags: number;
   mediaInfo: MediaInfo;
+  discType: DiscType;
   qualityCutoffNotMet: boolean;
 }

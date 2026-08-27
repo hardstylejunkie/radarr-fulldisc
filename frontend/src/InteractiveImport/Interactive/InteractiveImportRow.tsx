@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import Icon from 'Components/Icon';
+import Label from 'Components/Label';
 import TableRowCell from 'Components/Table/Cells/TableRowCell';
 import TableRowCellButton from 'Components/Table/Cells/TableRowCellButton';
 import TableSelectCell from 'Components/Table/Cells/TableSelectCell';
@@ -19,6 +20,7 @@ import Movie from 'Movie/Movie';
 import MovieFormats from 'Movie/MovieFormats';
 import MovieLanguages from 'Movie/MovieLanguages';
 import MovieQuality from 'Movie/MovieQuality';
+import getDiscTypeTitle from 'MovieFile/getDiscTypeTitle';
 import { QualityModel } from 'Quality/Quality';
 import {
   reprocessInteractiveImportItems,
@@ -56,6 +58,7 @@ interface InteractiveImportRowProps {
   customFormats?: CustomFormat[];
   customFormatScore?: number;
   indexerFlags: number;
+  discType?: string;
   rejections: Rejection[];
   columns: Column[];
   movieFileId?: number;
@@ -79,6 +82,7 @@ function InteractiveImportRow(props: InteractiveImportRowProps) {
     customFormats,
     customFormatScore,
     indexerFlags,
+    discType,
     rejections,
     isSelected,
     modalTitle,
@@ -276,6 +280,10 @@ function InteractiveImportRow(props: InteractiveImportRowProps) {
 
       <TableRowCell className={styles.relativePath} title={relativePath}>
         {relativePath}
+
+        {getDiscTypeTitle(discType) ? (
+          <Label kind={kinds.INFO}>{getDiscTypeTitle(discType)}</Label>
+        ) : null}
       </TableRowCell>
 
       {isMovieColumnVisible ? (

@@ -30,6 +30,7 @@ interface InteractiveImport extends ModelBase {
   qualityWeight: number;
   customFormats: CustomFormat[];
   indexerFlags: number;
+  discType: string;
   rejections: Rejection[];
   movieFileId?: number;
 }

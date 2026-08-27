@@ -347,6 +347,46 @@ function MediaManagement() {
                 />
               </FormGroup>
 
+              <FormGroup size={sizes.MEDIUM}>
+                <FormLabel>{translate('ImportDiscReleases')}</FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.CHECK}
+                  name="importDiscReleases"
+                  helpText={translate('ImportDiscReleasesHelpText')}
+                  onChange={handleInputChange}
+                  {...settings.importDiscReleases}
+                />
+              </FormGroup>
+
+              {settings.importDiscReleases.value ? (
+                <FormGroup size={sizes.MEDIUM}>
+                  <FormLabel>{translate('UnmonitorImportedDiscs')}</FormLabel>
+
+                  <FormInputGroup
+                    type={inputTypes.CHECK}
+                    name="unmonitorImportedDiscs"
+                    helpText={translate('UnmonitorImportedDiscsHelpText')}
+                    onChange={handleInputChange}
+                    {...settings.unmonitorImportedDiscs}
+                  />
+                </FormGroup>
+              ) : null}
+
+              {settings.importDiscReleases.value ? (
+                <FormGroup size={sizes.MEDIUM}>
+                  <FormLabel>{translate('DiscAutoUpgrade')}</FormLabel>
+
+                  <FormInputGroup
+                    type={inputTypes.CHECK}
+                    name="discAutoUpgrade"
+                    helpText={translate('DiscAutoUpgradeHelpText')}
+                    onChange={handleInputChange}
+                    {...settings.discAutoUpgrade}
+                  />
+                </FormGroup>
+              ) : null}
+
               <FormGroup
                 advancedSettings={showAdvancedSettings}
                 isAdvanced={true}
