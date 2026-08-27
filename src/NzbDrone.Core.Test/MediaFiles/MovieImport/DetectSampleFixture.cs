@@ -92,6 +92,16 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport
         }
 
         [Test]
+        public void should_return_false_for_disc_payload_folder()
+        {
+            _localMovie.Path = @"C:\Test\Movie (2022)\BDMV".AsOsAgnostic();
+
+            ShouldBeNotSample();
+
+            Mocker.GetMock<IVideoFileInfoReader>().Verify(c => c.GetRunTime(It.IsAny<string>()), Times.Never());
+        }
+
+        [Test]
         public void should_use_runtime()
         {
             GivenRuntime(120);

@@ -335,6 +335,49 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport
         }
 
         [Test]
+        public void should_persist_disc_type_folder_size_and_scene_name_for_existing_disc()
+        {
+            GivenExistingFileOnDisk();
+
+            var movie = _approvedDecisions.First().LocalMovie.Movie;
+            var payloadPath = Path.Combine(movie.Path, "BDMV");
+            var folderSize = 40.Gigabytes();
+
+            Mocker.GetMock<IDiskProvider>()
+                  .Setup(s => s.GetFolderSize(payloadPath))
+                  .Returns(folderSize);
+
+            var localMovie = new LocalMovie
+            {
+                Movie = movie,
+                Path = payloadPath,
+                Quality = new QualityModel(Quality.BRDISK),
+                DiscType = DiscType.BlurayFolder,
+                ExistingFile = true,
+                SceneName = "Movie.2022.COMPLETE.BLURAY-GRP"
+            };
+
+            Subject.Import(new List<ImportDecision> { new ImportDecision(localMovie) }, false);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<MovieFile>(f => f.DiscType == DiscType.BlurayFolder && f.Size == folderSize && f.SceneName == localMovie.SceneName)), Times.Once());
+        }
+
+        [Test]
+        public void should_not_persist_scene_name_for_existing_non_disc_file()
+        {
+            GivenExistingFileOnDisk();
+
+            var localMovie = _approvedDecisions.First().LocalMovie;
+            localMovie.SceneName = "Movie.Title.2022.dvdrip-DRONE";
+
+            Subject.Import(new List<ImportDecision> { _approvedDecisions.First() }, false);
+
+            Mocker.GetMock<IMediaFileService>()
+                  .Verify(v => v.Add(It.Is<MovieFile>(f => f.SceneName == null)), Times.Once());
+        }
+
+        [Test]
         public void should_include_scene_name_with_new_downloads()
         {
             var firstDecision = _approvedDecisions.First();

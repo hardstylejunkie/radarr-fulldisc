@@ -3,6 +3,7 @@ using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.MovieImport.Specifications;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
@@ -86,6 +87,15 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport.Specifications
                   .Returns(filePaths);
 
             Subject.IsSatisfiedBy(_localMovie, null).Accepted.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_accept_disc_folder_with_disc_number_in_path()
+        {
+            _localMovie.Path = @"C:\Test\Downloaded\Movie (2022) Disc 1\BDMV".AsOsAgnostic();
+            _localMovie.DiscType = DiscType.BlurayFolder;
+
+            Subject.IsSatisfiedBy(_localMovie, null).Accepted.Should().BeTrue();
         }
 
         [TestCase(new object[]
