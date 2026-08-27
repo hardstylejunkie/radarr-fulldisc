@@ -62,6 +62,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MediaInfo
                 .All()
                 .With(v => v.Path = null)
                 .With(v => v.RelativePath = "media.mkv")
+                .With(v => v.DiscType = DiscType.None)
                 .TheFirst(1)
                 .With(v => v.MediaInfo = new MediaInfoModel { SchemaRevision = VideoFileInfoReader.CURRENT_MEDIA_INFO_SCHEMA_REVISION })
                 .BuildList();
@@ -89,6 +90,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MediaInfo
                 .All()
                 .With(v => v.Path = null)
                 .With(v => v.RelativePath = "media.mkv")
+                .With(v => v.DiscType = DiscType.None)
                 .TheFirst(1)
                 .With(v => v.MediaInfo = new MediaInfoModel { SchemaRevision = VideoFileInfoReader.MINIMUM_MEDIA_INFO_SCHEMA_REVISION })
                 .BuildList();
@@ -116,6 +118,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MediaInfo
                 .All()
                 .With(v => v.Path = null)
                 .With(v => v.RelativePath = "media.mkv")
+                .With(v => v.DiscType = DiscType.None)
                 .TheFirst(1)
                 .With(v => v.MediaInfo = new MediaInfoModel())
                 .BuildList();
@@ -166,6 +169,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MediaInfo
                    .All()
                    .With(v => v.Path = null)
                    .With(v => v.RelativePath = "media.mkv")
+                   .With(v => v.DiscType = DiscType.None)
                    .TheFirst(1)
                    .With(v => v.RelativePath = "media2.mkv")
                    .BuildList();

@@ -18,6 +18,7 @@ namespace NzbDrone.Core.Test.UpdateTests
         }
 
         [Test]
+        [Ignore("fulldisc fork: update endpoint intentionally unroutable")]
         public void no_update_when_version_higher()
         {
             UseRealHttp();
@@ -25,6 +26,7 @@ namespace NzbDrone.Core.Test.UpdateTests
         }
 
         [Test]
+        [Ignore("fulldisc fork: update endpoint intentionally unroutable")]
         public void finds_update_when_version_lower()
         {
             UseRealHttp();
@@ -40,6 +42,7 @@ namespace NzbDrone.Core.Test.UpdateTests
         }
 
         [Test]
+        [Ignore("fulldisc fork: update endpoint intentionally unroutable")]
         public void should_get_recent_updates()
         {
             const string branch = "nightly";

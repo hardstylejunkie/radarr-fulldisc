@@ -26,6 +26,7 @@ namespace NzbDrone.Core.Test.MediaFiles
             _movieFiles = Builder<MovieFile>.CreateListOfSize(2)
                                                 .All()
                                                 .With(e => e.MovieId = _movie.Id)
+                                                .With(e => e.DiscType = DiscType.None)
                                                 .Build()
                                                 .ToList();
 

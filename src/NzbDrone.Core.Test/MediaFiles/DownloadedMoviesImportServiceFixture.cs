@@ -107,6 +107,11 @@ namespace NzbDrone.Core.Test.MediaFiles
         {
             GivenValidMovie();
 
+            // The setup-wide FolderExists(any) => true would make the video file look like a
+            // disc payload folder, which legitimately skips the lock check
+            Mocker.GetMock<IDiskProvider>().Setup(c => c.FolderExists(_videoFiles.First()))
+                  .Returns(false);
+
             Mocker.GetMock<IDiskProvider>().Setup(c => c.IsFileLocked(It.IsAny<string>()))
                   .Returns(true);
 
