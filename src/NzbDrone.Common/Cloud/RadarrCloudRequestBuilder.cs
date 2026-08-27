@@ -13,7 +13,10 @@ namespace NzbDrone.Common.Cloud
     {
         public RadarrCloudRequestBuilder()
         {
-            Services = new HttpRequestBuilder("https://radarr.servarr.com/v1/")
+            // Fork: only the update checker consumes Services; pointed at an unroutable
+            // host so this fork can never fetch upstream Radarr update packages.
+            // (package_info UpdateMethod=docker is the primary self-update guard.)
+            Services = new HttpRequestBuilder("https://radarr-fulldisc.invalid/v1/")
                 .CreateFactory();
 
             TMDB = new HttpRequestBuilder("https://api.themoviedb.org/{api}/{route}/{id}{secondaryRoute}")

@@ -69,7 +69,7 @@
 
   <!-- Set the Product and Version info for our own projects -->
   <PropertyGroup Condition="'$(RadarrProject)'=='true'">
-    <Product>Radarr</Product>
+    <Product>Radarr Fulldisc</Product>
     <Company>radarr.video</Company>
     <Copyright>Copyright 2014-$([System.DateTime]::Now.ToString('yyyy')) radarr.video (GNU General Public v3)</Copyright>
     

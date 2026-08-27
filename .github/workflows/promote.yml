@@ -1,0 +1,28 @@
+# Manual promotion: after smoke-testing a :ci / :<version> image, promote it to
+# :stable (the tag the NAS compose pins). Run from the Actions tab.
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to promote to :stable (e.g. 6.4.2.17)"
+        required: true
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote to stable
+        run: >
+          docker buildx imagetools create
+          -t ghcr.io/${{ github.repository_owner }}/radarr-fulldisc:stable
+          ghcr.io/${{ github.repository_owner }}/radarr-fulldisc:${{ github.event.inputs.version }}
