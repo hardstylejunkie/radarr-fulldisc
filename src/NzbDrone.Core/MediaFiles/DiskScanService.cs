@@ -211,7 +211,7 @@ namespace NzbDrone.Core.MediaFiles
 
             var filesOnDisk = _diskProvider.GetFiles(path, allDirectories).ToList();
 
-            var discPayloads = _discPathService.FindDiscPayloads(path, filesOnDisk);
+            var discPayloads = _discPathService.FindDiscPayloads(path, filesOnDisk) ?? new List<string>();
 
             var mediaFileList = filesOnDisk.Where(file => MediaFileExtensions.Extensions.Contains(Path.GetExtension(file)))
                                            .Where(file => !DiscPathService.IsUnderDiscPayload(path, file))
