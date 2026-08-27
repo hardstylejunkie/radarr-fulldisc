@@ -18,18 +18,21 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileService _mediaFileService;
         private readonly IMoveMovieFiles _movieFileMover;
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly Logger _logger;
 
         public UpgradeMediaFileService(IRecycleBinProvider recycleBinProvider,
                                        IMediaFileService mediaFileService,
                                        IMoveMovieFiles movieFileMover,
                                        IDiskProvider diskProvider,
+                                       IDiscPathService discPathService,
                                        Logger logger)
         {
             _recycleBinProvider = recycleBinProvider;
             _mediaFileService = mediaFileService;
             _movieFileMover = movieFileMover;
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _logger = logger;
         }
 
@@ -55,7 +58,16 @@ namespace NzbDrone.Core.MediaFiles
                 var subfolder = rootFolder.GetRelativePath(_diskProvider.GetParentFolder(movieFilePath));
                 string recycleBinPath = null;
 
-                if (_diskProvider.FileExists(movieFilePath))
+                if (existingFile.IsDiscFolder && _diskProvider.FolderExists(movieFilePath))
+                {
+                    // The old disc set (payload + companions) must be recycled BEFORE the new
+                    // disc is placed - transferring over an existing payload would merge two
+                    // discs into a corrupt hybrid
+                    _logger.Debug("Removing existing disc structure: {0}", existingFile);
+                    var discSet = _discPathService.GetDiscSetPaths(localMovie.Movie.Path, movieFilePath);
+                    recycleBinPath = _recycleBinProvider.DeleteDiscSet(discSet, rootFolder.GetRelativePath(localMovie.Movie.Path));
+                }
+                else if (_diskProvider.FileExists(movieFilePath))
                 {
                     _logger.Debug("Removing existing movie file: {0}", existingFile);
                     recycleBinPath = _recycleBinProvider.DeleteFile(movieFilePath, subfolder);

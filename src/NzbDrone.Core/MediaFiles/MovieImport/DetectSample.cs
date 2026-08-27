@@ -25,6 +25,12 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
 
         public DetectSampleResult IsSample(MovieMetadata movie, string path)
         {
+            if (DiscPathService.HasDiscPayloadName(path))
+            {
+                _logger.Debug("Skipping sample check for disc structure '{0}'", path);
+                return DetectSampleResult.NotSample;
+            }
+
             var extension = Path.GetExtension(path);
 
             if (extension != null)

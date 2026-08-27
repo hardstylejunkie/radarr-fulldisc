@@ -26,6 +26,9 @@ namespace NzbDrone.Core.MediaFiles
         public string Edition { get; set; }
         public Movie Movie { get; set; }
         public List<Language> Languages { get; set; }
+        public DiscType DiscType { get; set; }
+
+        public bool IsDiscFolder => DiscType is DiscType.BlurayFolder or DiscType.DvdFolder;
 
         public override string ToString()
         {

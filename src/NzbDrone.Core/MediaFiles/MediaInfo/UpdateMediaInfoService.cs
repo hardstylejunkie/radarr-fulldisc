@@ -47,8 +47,9 @@ namespace NzbDrone.Core.MediaFiles.MediaInfo
 
             var allMediaFiles = _mediaFileService.GetFilesByMovie(message.Movie.Id);
             var filteredMediaFiles = allMediaFiles.Where(c =>
-                c.MediaInfo == null ||
-                c.MediaInfo.SchemaRevision < VideoFileInfoReader.MINIMUM_MEDIA_INFO_SCHEMA_REVISION).ToList();
+                !c.IsDiscFolder &&
+                (c.MediaInfo == null ||
+                c.MediaInfo.SchemaRevision < VideoFileInfoReader.MINIMUM_MEDIA_INFO_SCHEMA_REVISION)).ToList();
 
             foreach (var mediaFile in filteredMediaFiles)
             {
@@ -69,6 +70,12 @@ namespace NzbDrone.Core.MediaFiles.MediaInfo
 
         public bool UpdateMediaInfo(MovieFile movieFile, Movie movie)
         {
+            // ffprobe never touches disc structures; their MediaInfo stays null by design
+            if (movieFile.IsDiscFolder)
+            {
+                return false;
+            }
+
             var path = movieFile.Path.IsNotNullOrWhiteSpace() ? movieFile.Path : Path.Combine(movie.Path, movieFile.RelativePath);
 
             if (!_diskProvider.FileExists(path))

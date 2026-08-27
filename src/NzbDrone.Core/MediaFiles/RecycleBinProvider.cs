@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
@@ -15,6 +17,7 @@ namespace NzbDrone.Core.MediaFiles
     {
         void DeleteFolder(string path);
         string DeleteFile(string path, string subfolder = "");
+        string DeleteDiscSet(IEnumerable<string> paths, string subfolder);
         void Empty();
         void Cleanup();
     }
@@ -133,6 +136,74 @@ namespace NzbDrone.Core.MediaFiles
 
                 return destination;
             }
+        }
+
+        // Disc payloads share generic names (every Blu-ray's payload is "BDMV"), so they are
+        // recycled under <bin>/<subfolder>/<timestamp>/ - recycled discs can never merge.
+        public string DeleteDiscSet(IEnumerable<string> paths, string subfolder)
+        {
+            var recyclingBin = _configService.RecycleBin;
+            var pathList = paths.ToList();
+
+            if (string.IsNullOrWhiteSpace(recyclingBin))
+            {
+                foreach (var path in pathList)
+                {
+                    _logger.Info("Recycling Bin has not been configured, deleting permanently. {0}", path);
+
+                    if (_diskProvider.FolderExists(path))
+                    {
+                        _diskProvider.DeleteFolder(path, true);
+                    }
+                    else if (_diskProvider.FileExists(path))
+                    {
+                        _diskProvider.DeleteFile(path);
+                    }
+                }
+
+                return null;
+            }
+
+            var destinationFolder = Path.Combine(recyclingBin, subfolder, DateTime.UtcNow.ToString("yyyyMMddHHmmss"));
+
+            try
+            {
+                _logger.Debug("Creating folder {0}", destinationFolder);
+                _diskProvider.CreateFolder(destinationFolder);
+            }
+            catch (IOException e)
+            {
+                _logger.Error(e, "Unable to create the folder '{0}' in the recycling bin", destinationFolder);
+                throw new RecycleBinException($"Unable to create the folder '{destinationFolder}' in the recycling bin", e);
+            }
+
+            foreach (var path in pathList)
+            {
+                var destination = Path.Combine(destinationFolder, new DirectoryInfo(path).Name);
+
+                try
+                {
+                    _logger.Debug("Moving '{0}' to '{1}'", path, destination);
+
+                    if (_diskProvider.FolderExists(path))
+                    {
+                        _diskTransferService.TransferFolder(path, destination, TransferMode.Move);
+                    }
+                    else if (_diskProvider.FileExists(path))
+                    {
+                        _diskTransferService.TransferFile(path, destination, TransferMode.Move);
+                    }
+                }
+                catch (IOException e)
+                {
+                    _logger.Error(e, "Unable to move '{0}' to the recycling bin: '{1}'", path, destination);
+                    throw new RecycleBinException($"Unable to move '{path}' to the recycling bin: '{destination}'", e);
+                }
+            }
+
+            _logger.Debug("Disc set has been moved to the recycling bin: {0}", destinationFolder);
+
+            return destinationFolder;
         }
 
         public void Empty()

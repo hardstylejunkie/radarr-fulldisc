@@ -267,6 +267,27 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("EnableMediaInfo", value); }
         }
 
+        public bool ImportDiscReleases
+        {
+            get { return GetValueBoolean("ImportDiscReleases", true); }
+
+            set { SetValue("ImportDiscReleases", value); }
+        }
+
+        public bool UnmonitorImportedDiscs
+        {
+            get { return GetValueBoolean("UnmonitorImportedDiscs", false); }
+
+            set { SetValue("UnmonitorImportedDiscs", value); }
+        }
+
+        public bool DiscAutoUpgrade
+        {
+            get { return GetValueBoolean("DiscAutoUpgrade", true); }
+
+            set { SetValue("DiscAutoUpgrade", value); }
+        }
+
         public bool UseScriptImport
         {
             get { return GetValueBoolean("UseScriptImport", false); }

@@ -89,7 +89,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                     movieFile.DateAdded = DateTime.UtcNow;
                     movieFile.MovieId = localMovie.Movie.Id;
                     movieFile.Path = localMovie.Path.CleanFilePath();
-                    movieFile.Size = _diskProvider.GetFileSize(localMovie.Path);
+                    movieFile.Size = localMovie.IsDiscFolder ? _diskProvider.GetFolderSize(localMovie.Path) : _diskProvider.GetFileSize(localMovie.Path);
+                    movieFile.DiscType = localMovie.DiscType;
                     movieFile.Quality = localMovie.Quality;
                     movieFile.Languages = localMovie.Languages;
                     movieFile.MediaInfo = localMovie.MediaInfo;
@@ -128,6 +129,13 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                             break;
                     }
 
+                    // Discs from a download client are always copied (reflink on btrfs), never
+                    // moved - the torrent keeps seeding an untouched source
+                    if (localMovie.IsDiscFolder && downloadClientItem != null)
+                    {
+                        copyOnly = true;
+                    }
+
                     if (newDownload)
                     {
                         movieFile.SceneName = localMovie.SceneName;
@@ -138,6 +146,13 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                     else
                     {
                         movieFile.RelativePath = localMovie.Movie.Path.GetRelativePath(movieFile.Path);
+
+                        // Discs adopted by rescan need SceneName persisted (history-backfilled) -
+                        // custom format scoring derives the release title from it
+                        if (localMovie.DiscType != DiscType.None)
+                        {
+                            movieFile.SceneName = localMovie.SceneName;
+                        }
 
                         // Delete existing files from the DB mapped to this path
                         var previousFiles = _mediaFileService.GetFilesWithRelativePath(localMovie.Movie.Id, movieFile.RelativePath);
@@ -165,7 +180,9 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                             }
                         }
 
-                        if (!localMovie.ScriptImported || localMovie.ShouldImportExtras)
+                        // Never for discs: the extras importer walks the download folder's PARENT
+                        // recursively, which for a disc download is the whole client category dir
+                        if ((!localMovie.ScriptImported || localMovie.ShouldImportExtras) && !localMovie.IsDiscFolder)
                         {
                             _extraService.ImportMovie(localMovie, movieFile, copyOnly);
                         }

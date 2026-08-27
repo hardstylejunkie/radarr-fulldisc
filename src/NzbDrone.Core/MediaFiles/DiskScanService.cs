@@ -33,6 +33,7 @@ namespace NzbDrone.Core.MediaFiles
         IExecute<RescanMovieCommand>
     {
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly IMakeImportDecision _importDecisionMaker;
         private readonly IImportApprovedMovie _importApprovedMovies;
         private readonly IConfigService _configService;
@@ -45,6 +46,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly Logger _logger;
 
         public DiskScanService(IDiskProvider diskProvider,
+                               IDiscPathService discPathService,
                                IMakeImportDecision importDecisionMaker,
                                IImportApprovedMovie importApprovedMovies,
                                IConfigService configService,
@@ -57,6 +59,7 @@ namespace NzbDrone.Core.MediaFiles
                                Logger logger)
         {
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _importDecisionMaker = importDecisionMaker;
             _importApprovedMovies = importApprovedMovies;
             _configService = configService;
@@ -149,14 +152,24 @@ namespace NzbDrone.Core.MediaFiles
             foreach (var file in movieFiles)
             {
                 var path = Path.Combine(movie.Path, file.RelativePath);
-                var fileSize = _diskProvider.GetFileSize(path);
 
-                if (file.Size == fileSize)
+                try
                 {
+                    var fileSize = file.IsDiscFolder ? _diskProvider.GetFolderSize(path) : _diskProvider.GetFileSize(path);
+
+                    if (file.Size == fileSize)
+                    {
+                        continue;
+                    }
+
+                    file.Size = fileSize;
+                }
+                catch (Exception ex)
+                {
+                    // One unreadable path must not abort scanning for the rest of the library
+                    _logger.Warn(ex, "Unable to refresh size for {0}", path);
                     continue;
                 }
-
-                file.Size = fileSize;
 
                 if (!_updateMediaInfoService.Update(file, movie))
                 {
@@ -198,11 +211,15 @@ namespace NzbDrone.Core.MediaFiles
 
             var filesOnDisk = _diskProvider.GetFiles(path, allDirectories).ToList();
 
+            var discPayloads = _discPathService.FindDiscPayloads(path, filesOnDisk);
+
             var mediaFileList = filesOnDisk.Where(file => MediaFileExtensions.Extensions.Contains(Path.GetExtension(file)))
+                                           .Where(file => !DiscPathService.IsUnderDiscPayload(path, file))
+                                           .Concat(discPayloads)
                                            .ToList();
 
             _logger.Trace("{0} files were found in {1}", filesOnDisk.Count, path);
-            _logger.Debug("{0} video files were found in {1}", mediaFileList.Count, path);
+            _logger.Debug("{0} video files ({1} disc structures) were found in {2}", mediaFileList.Count, discPayloads.Count, path);
 
             return mediaFileList.ToArray();
         }
@@ -226,6 +243,7 @@ namespace NzbDrone.Core.MediaFiles
         {
             var filteredPaths =  paths.Where(path => !ExcludedSubFoldersRegex.IsMatch(basePath.GetRelativePath(path)))
                                       .Where(path => !ExcludedFilesRegex.IsMatch(Path.GetFileName(path)))
+                                      .Where(path => !DiscPathService.IsUnderDiscPayload(basePath, path))
                                       .ToList();
 
             if (filterExtras)
@@ -260,6 +278,13 @@ namespace NzbDrone.Core.MediaFiles
         {
             if (_configService.DeleteEmptyFolders)
             {
+                if (_discPathService.ContainsDiscPayload(path))
+                {
+                    // Disc structures legally contain empty folders (BDMV/META, JAR, AUXDATA)
+                    _logger.Debug("Not removing empty subfolders of {0} - it contains a disc structure", path);
+                    return;
+                }
+
                 _diskProvider.RemoveEmptySubfolders(path);
 
                 if (_diskProvider.FolderEmpty(path))

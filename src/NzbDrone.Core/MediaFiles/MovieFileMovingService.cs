@@ -60,6 +60,13 @@ namespace NzbDrone.Core.MediaFiles
 
         public MovieFile MoveMovieFile(MovieFile movieFile, Movie movie)
         {
+            if (movieFile.IsDiscFolder)
+            {
+                // Disc internals reference each other by name; a disc structure is never renamed
+                _logger.Debug("Skipping rename of disc structure: {0}", movieFile);
+                return movieFile;
+            }
+
             var newFileName = _buildFileNames.BuildFileName(movie, movieFile);
             var filePath = _buildFileNames.BuildFilePath(movie, newFileName, Path.GetExtension(movieFile.RelativePath));
 
@@ -72,6 +79,11 @@ namespace NzbDrone.Core.MediaFiles
 
         public MovieFile MoveMovieFile(MovieFile movieFile, LocalMovie localMovie)
         {
+            if (localMovie.IsDiscFolder)
+            {
+                return TransferDisc(movieFile, localMovie, TransferMode.Move);
+            }
+
             var newFileName = _buildFileNames.BuildFileName(localMovie.Movie, movieFile, null, localMovie.CustomFormats);
             var filePath = _buildFileNames.BuildFilePath(localMovie.Movie, newFileName, Path.GetExtension(localMovie.Path));
 
@@ -84,6 +96,13 @@ namespace NzbDrone.Core.MediaFiles
 
         public MovieFile CopyMovieFile(MovieFile movieFile, LocalMovie localMovie)
         {
+            if (localMovie.IsDiscFolder)
+            {
+                // Never hardlink disc contents - thousands of inodes shared with the seeding
+                // source break when the torrent is removed. Copy mode reflinks on btrfs.
+                return TransferDisc(movieFile, localMovie, TransferMode.Copy);
+            }
+
             var newFileName = _buildFileNames.BuildFileName(localMovie.Movie, movieFile, null, localMovie.CustomFormats);
             var filePath = _buildFileNames.BuildFilePath(localMovie.Movie, newFileName, Path.GetExtension(localMovie.Path));
 
@@ -97,6 +116,118 @@ namespace NzbDrone.Core.MediaFiles
 
             _logger.Debug("Copying movie file: {0} to {1}", movieFile.Path, filePath);
             return TransferFile(movieFile, localMovie.Movie, filePath, TransferMode.Copy, localMovie);
+        }
+
+        private MovieFile TransferDisc(MovieFile movieFile, LocalMovie localMovie, TransferMode mode)
+        {
+            Ensure.That(movieFile, () => movieFile).IsNotNull();
+            Ensure.That(localMovie.Movie, () => localMovie.Movie).IsNotNull();
+
+            var movie = localMovie.Movie;
+            var sourcePath = movieFile.Path ?? Path.Combine(movie.Path, movieFile.RelativePath);
+            var payloadName = new DirectoryInfo(sourcePath).Name;
+            var destinationPath = Path.Combine(movie.Path, payloadName);
+
+            if (!_diskProvider.FolderExists(sourcePath))
+            {
+                throw new DirectoryNotFoundException($"Disc structure path does not exist: {sourcePath}");
+            }
+
+            EnsureMovieFolder(movieFile, movie, destinationPath);
+
+            movieFile.RelativePath = movie.Path.GetRelativePath(destinationPath);
+            localMovie.FileNameBeforeRename = movieFile.RelativePath;
+
+            if (sourcePath.PathEquals(destinationPath))
+            {
+                // Manual import of a disc already sitting in the movie folder: track it in place
+                _logger.Debug("Disc structure is already in place: {0}", destinationPath);
+                return movieFile;
+            }
+
+            if (_diskProvider.FolderExists(destinationPath))
+            {
+                throw new DestinationAlreadyExistsException($"{destinationPath} already exists - refusing to merge disc structures");
+            }
+
+            // Stage into a scan-invisible dot-folder and rename into place, so a crash
+            // mid-transfer can never leave a partial disc where a scan would adopt it
+            var stagingPath = Path.Combine(movie.Path, "." + payloadName + ".importing~");
+
+            if (_diskProvider.FolderExists(stagingPath))
+            {
+                _logger.Debug("Removing stale disc import staging folder: {0}", stagingPath);
+                _diskProvider.DeleteFolder(stagingPath, true);
+            }
+
+            var sourceSize = _diskProvider.GetFolderSize(sourcePath);
+
+            _logger.Debug("Transferring ({0}) disc structure {1} to {2}", mode, sourcePath, destinationPath);
+            _diskTransferService.TransferFolder(sourcePath, stagingPath, mode);
+
+            if (mode == TransferMode.Copy)
+            {
+                var stagedSize = _diskProvider.GetFolderSize(stagingPath);
+
+                if (stagedSize != sourceSize)
+                {
+                    _diskProvider.DeleteFolder(stagingPath, true);
+                    throw new IOException($"Disc copy verification failed for {sourcePath}: staged {stagedSize} bytes, expected {sourceSize}");
+                }
+            }
+
+            _diskProvider.MoveFolder(stagingPath, destinationPath);
+
+            TransferDiscCompanions(sourcePath, movie.Path, mode);
+
+            try
+            {
+                _mediaFileAttributeService.SetFolderLastWriteTime(movie.Path, movieFile.DateAdded);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Unable to set last write time");
+            }
+
+            _mediaFileAttributeService.SetFolderPermissions(destinationPath);
+
+            return movieFile;
+        }
+
+        private void TransferDiscCompanions(string payloadSourcePath, string movieFolder, TransferMode mode)
+        {
+            var sourceParent = payloadSourcePath.GetParentPath();
+
+            if (sourceParent.IsNullOrWhiteSpace() || sourceParent.PathEquals(movieFolder))
+            {
+                return;
+            }
+
+            foreach (var dir in _diskProvider.GetDirectories(sourceParent))
+            {
+                var name = new DirectoryInfo(dir).Name;
+
+                if (!DiscPathService.IsCompanionName(name))
+                {
+                    continue;
+                }
+
+                var destination = Path.Combine(movieFolder, name);
+
+                if (_diskProvider.FolderExists(destination))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    _diskTransferService.TransferFolder(dir, destination, mode);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn(ex, "Unable to transfer disc companion folder {0}", dir);
+                }
+            }
         }
 
         private MovieFile TransferFile(MovieFile movieFile, Movie movie, string destinationFilePath, TransferMode mode, LocalMovie localMovie = null)

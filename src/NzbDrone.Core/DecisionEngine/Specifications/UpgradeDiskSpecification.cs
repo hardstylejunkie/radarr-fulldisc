@@ -1,6 +1,8 @@
 using NLog;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications
@@ -9,14 +11,17 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
     {
         private readonly UpgradableSpecification _upgradableSpecification;
         private readonly ICustomFormatCalculationService _formatService;
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public UpgradeDiskSpecification(UpgradableSpecification upgradableSpecification,
                                         ICustomFormatCalculationService formatService,
+                                        IConfigService configService,
                                         Logger logger)
         {
             _upgradableSpecification = upgradableSpecification;
             _formatService = formatService;
+            _configService = configService;
             _logger = logger;
         }
 
@@ -36,6 +41,29 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             }
 
             file.Movie = subject.Movie;
+
+            // Replacing a disc recycles a 40-90GB folder set; guard the automatic path.
+            // A forced grab from interactive search still goes through.
+            if (file.DiscType != DiscType.None)
+            {
+                if (!_configService.DiscAutoUpgrade)
+                {
+                    _logger.Debug("Existing file is a disc and automatic disc upgrades are disabled, rejecting.");
+                    return DownloadSpecDecision.Reject(DownloadRejectionReason.DiscUpgradeDisabled, "Automatic upgrades of disc files are disabled");
+                }
+
+                if (_configService.RecycleBin.IsNullOrWhiteSpace())
+                {
+                    _logger.Debug("Existing file is a disc and no Recycle Bin is configured, rejecting.");
+                    return DownloadSpecDecision.Reject(DownloadRejectionReason.DiscUpgradeNoRecycleBin, "Disc upgrades require a configured Recycle Bin");
+                }
+
+                if (file.SceneName.IsNullOrWhiteSpace() && file.OriginalFilePath.IsNullOrWhiteSpace())
+                {
+                    _logger.Debug("Existing disc file has no release name for custom format scoring, rejecting.");
+                    return DownloadSpecDecision.Reject(DownloadRejectionReason.DiscUpgradeNoReleaseName, "Existing disc file has no release name to score against - set one on the file first");
+                }
+            }
 
             var customFormats = _formatService.ParseCustomFormat(file);
 

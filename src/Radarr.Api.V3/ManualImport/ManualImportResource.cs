@@ -3,6 +3,7 @@ using System.Linq;
 using NzbDrone.Common.Crypto;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.MovieImport;
 using NzbDrone.Core.MediaFiles.MovieImport.Manual;
 using NzbDrone.Core.Qualities;
@@ -29,6 +30,7 @@ namespace Radarr.Api.V3.ManualImport
         public List<CustomFormatResource> CustomFormats { get; set; }
         public int CustomFormatScore { get; set; }
         public int IndexerFlags { get; set; }
+        public DiscType DiscType { get; set; }
         public IEnumerable<ImportRejectionResource> Rejections { get; set; }
     }
 
@@ -63,6 +65,7 @@ namespace Radarr.Api.V3.ManualImport
                 // QualityWeight
                 DownloadId = model.DownloadId,
                 IndexerFlags = model.IndexerFlags,
+                DiscType = model.DiscType,
                 Rejections = model.Rejections.Select(r => r.ToResource())
             };
         }

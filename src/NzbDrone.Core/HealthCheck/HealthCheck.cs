@@ -57,6 +57,7 @@ namespace NzbDrone.Core.HealthCheck
     {
         AllowedHostsNotConfigured,
         AppDataLocation,
+        DiscRecycleBinMissing,
         DownloadClientCheckNoneAvailable,
         DownloadClientCheckUnableToCommunicate,
         DownloadClientRemovesCompletedDownloads,

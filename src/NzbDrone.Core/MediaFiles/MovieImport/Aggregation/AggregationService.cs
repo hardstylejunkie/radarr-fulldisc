@@ -52,7 +52,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Aggregation
                 }
             }
 
-            localMovie.Size = _diskProvider.GetFileSize(localMovie.Path);
+            localMovie.Size = localMovie.IsDiscFolder ? _diskProvider.GetFolderSize(localMovie.Path) : _diskProvider.GetFileSize(localMovie.Path);
             localMovie.SceneName = localMovie.SceneSource ? SceneNameCalculator.GetSceneName(localMovie) : null;
 
             if (isMediaFile && (!localMovie.ExistingFile || _configService.EnableMediaInfo))

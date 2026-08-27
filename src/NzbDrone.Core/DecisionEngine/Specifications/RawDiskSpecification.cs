@@ -2,6 +2,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.DecisionEngine.Specifications
@@ -18,10 +19,12 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
         private static readonly string[] _dvdContainerTypes = new[] { "vob", "iso" };
         private static readonly string[] _blurayContainerTypes = new[] { "m2ts" };
 
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
-        public RawDiskSpecification(Logger logger)
+        public RawDiskSpecification(IConfigService configService, Logger logger)
         {
+            _configService = configService;
             _logger = logger;
         }
 
@@ -30,6 +33,12 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
         public virtual DownloadSpecDecision IsSatisfiedBy(RemoteMovie subject, ReleaseDecisionInformation information)
         {
+            // Full-disc releases are this fork's whole purpose
+            if (_configService.ImportDiscReleases)
+            {
+                return DownloadSpecDecision.Accept();
+            }
+
             if (subject.Release == null)
             {
                 return DownloadSpecDecision.Accept();

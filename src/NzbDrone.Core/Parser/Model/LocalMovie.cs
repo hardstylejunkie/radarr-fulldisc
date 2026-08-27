@@ -42,6 +42,9 @@ namespace NzbDrone.Core.Parser.Model
         public bool ShouldImportExtras { get; set; }
         public List<string> PossibleExtraFiles { get; set; }
         public SubtitleTitleInfo SubtitleInfo { get; set; }
+        public DiscType DiscType { get; set; }
+
+        public bool IsDiscFolder => DiscType is DiscType.BlurayFolder or DiscType.DvdFolder;
 
         public override string ToString()
         {

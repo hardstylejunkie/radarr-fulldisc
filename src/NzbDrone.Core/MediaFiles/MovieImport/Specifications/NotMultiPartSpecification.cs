@@ -27,6 +27,12 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Specifications
 
         public ImportSpecDecision IsSatisfiedBy(LocalMovie localMovie, DownloadClientItem downloadClientItem)
         {
+            // Disc release names legitimately contain "Disc 1"-style tokens
+            if (localMovie.IsDiscFolder)
+            {
+                return ImportSpecDecision.Accept();
+            }
+
             if (MovieMultiPartRegex.Any(v => v.IsMatch(localMovie.Path)))
             {
                 var filesInDirectory = _diskProvider.GetFiles(localMovie.Path.GetParentPath(), false).ToList();

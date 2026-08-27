@@ -28,6 +28,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
         private readonly IMediaFileService _mediaFileService;
         private readonly IAggregationService _aggregationService;
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly IDetectSample _detectSample;
         private readonly ITrackedDownloadService _trackedDownloadService;
         private readonly ICustomFormatCalculationService _formatCalculator;
@@ -37,6 +38,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                                    IMediaFileService mediaFileService,
                                    IAggregationService aggregationService,
                                    IDiskProvider diskProvider,
+                                   IDiscPathService discPathService,
                                    IDetectSample detectSample,
                                    ITrackedDownloadService trackedDownloadService,
                                    ICustomFormatCalculationService formatCalculator,
@@ -46,6 +48,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
             _mediaFileService = mediaFileService;
             _aggregationService = aggregationService;
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _detectSample = detectSample;
             _trackedDownloadService = trackedDownloadService;
             _formatCalculator = formatCalculator;
@@ -95,7 +98,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                     Path = file,
                     SceneSource = sceneSource,
                     ExistingFile = movie.Path.IsParentPath(file),
-                    OtherVideoFiles = nonSampleVideoFileCount > 1
+                    OtherVideoFiles = nonSampleVideoFileCount > 1,
+                    DiscType = _discPathService.GetDiscType(file)
                 };
 
                 decisions.AddIfNotNull(GetDecision(localMovie, downloadClientItem, nonSampleVideoFileCount > 1));
@@ -121,7 +125,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport
                 var fileMovieInfo = Parser.Parser.ParseMoviePath(localMovie.Path);
 
                 localMovie.FileMovieInfo = fileMovieInfo;
-                localMovie.Size = _diskProvider.GetFileSize(localMovie.Path);
+                localMovie.Size = localMovie.IsDiscFolder ? _diskProvider.GetFolderSize(localMovie.Path) : _diskProvider.GetFileSize(localMovie.Path);
 
                 _aggregationService.Augment(localMovie, downloadClientItem);
 

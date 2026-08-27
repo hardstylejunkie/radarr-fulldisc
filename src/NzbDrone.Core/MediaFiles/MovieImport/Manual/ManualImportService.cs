@@ -30,6 +30,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
     public class ManualImportService : IExecute<ManualImportCommand>, IManualImportService
     {
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly IParsingService _parsingService;
         private readonly IDiskScanService _diskScanService;
         private readonly IMakeImportDecision _importDecisionMaker;
@@ -44,6 +45,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
         private readonly Logger _logger;
 
         public ManualImportService(IDiskProvider diskProvider,
+                                   IDiscPathService discPathService,
                                    IParsingService parsingService,
                                    IDiskScanService diskScanService,
                                    IMakeImportDecision importDecisionMaker,
@@ -58,6 +60,7 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
                                    Logger logger)
         {
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _parsingService = parsingService;
             _diskScanService = diskScanService;
             _importDecisionMaker = importDecisionMaker;
@@ -94,7 +97,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
                     ReleaseGroup = string.Empty,
                     Quality = new QualityModel(Quality.Unknown),
                     Languages = new List<Language> { Language.Unknown },
-                    Size = _diskProvider.GetFileSize(file),
+                    Size = GetItemSize(file),
+                    DiscType = _discPathService.GetDiscType(file),
                     Rejections = Enumerable.Empty<ImportRejection>()
                 }));
 
@@ -124,6 +128,13 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
 
                 var rootFolder = Path.GetDirectoryName(path);
                 return new List<ManualImportItem> { ProcessFile(rootFolder, rootFolder, path, downloadId) };
+            }
+
+            // The user pointed at the disc payload itself; process its parent so the disc is one item
+            if (_discPathService.GetDiscType(path) != DiscType.None)
+            {
+                var parent = path.GetParentPath();
+                return ProcessFolder(parent, parent, downloadId, movieId, filterExistingFiles);
             }
 
             return ProcessFolder(path, path, downloadId, movieId, filterExistingFiles);
@@ -160,7 +171,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
             localMovie.Path = path;
             localMovie.SceneSource = SceneSource(movie, rootFolder);
             localMovie.ExistingFile = movie.Path.IsParentPath(path);
-            localMovie.Size = _diskProvider.GetFileSize(path);
+            localMovie.DiscType = _discPathService.GetDiscType(path);
+            localMovie.Size = GetItemSize(path);
             localMovie.ReleaseGroup = finalReleaseGroup;
             localMovie.Languages = finalLanguages;
             localMovie.Quality = finalQuality;
@@ -233,10 +245,27 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
 
                 var subfolders = _diskScanService.FilterPaths(rootFolder, _diskProvider.GetDirectories(baseFolder));
 
-                var processedFiles = files.Select(file => ProcessFile(rootFolder, baseFolder, file, downloadId));
-                var processedFolders = subfolders.SelectMany(subfolder => ProcessFolder(rootFolder, subfolder, downloadId, null, filterExistingFiles));
+                // Disc payloads under an unknown folder become one selectable item each;
+                // never recurse into disc internals
+                var discItems = new List<ManualImportItem>();
+                var regularSubfolders = new List<string>();
 
-                return processedFiles.Concat(processedFolders).Where(i => i != null).ToList();
+                foreach (var subfolder in subfolders)
+                {
+                    if (_discPathService.GetDiscType(subfolder) != DiscType.None)
+                    {
+                        discItems.Add(MapUnknownDiscItem(rootFolder, subfolder, downloadId));
+                    }
+                    else
+                    {
+                        regularSubfolders.Add(subfolder);
+                    }
+                }
+
+                var processedFiles = files.Select(file => ProcessFile(rootFolder, baseFolder, file, downloadId));
+                var processedFolders = regularSubfolders.SelectMany(subfolder => ProcessFolder(rootFolder, subfolder, downloadId, null, filterExistingFiles));
+
+                return processedFiles.Concat(discItems).Concat(processedFolders).Where(i => i != null).ToList();
             }
 
             var folderInfo = Parser.Parser.ParseMovieTitle(directoryInfo.Name);
@@ -336,6 +365,36 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
             return items;
         }
 
+        private long GetItemSize(string path)
+        {
+            try
+            {
+                return _diskProvider.FolderExists(path) ? _diskProvider.GetFolderSize(path) : _diskProvider.GetFileSize(path);
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Unable to get size for {0}", path);
+                return 0;
+            }
+        }
+
+        private ManualImportItem MapUnknownDiscItem(string rootFolder, string payloadPath, string downloadId)
+        {
+            var localMovie = new LocalMovie();
+            localMovie.Path = payloadPath;
+            localMovie.DiscType = _discPathService.GetDiscType(payloadPath);
+            localMovie.Quality = QualityParser.ParseQuality(payloadPath.GetParentPath());
+            localMovie.Languages = new List<Language> { Language.Unknown };
+            localMovie.ReleaseGroup = ReleaseGroupParser.ParseReleaseGroup(payloadPath.GetParentPath());
+            localMovie.Size = GetItemSize(payloadPath);
+
+            return MapItem(new ImportDecision(localMovie,
+                new ImportRejection(ImportRejectionReason.UnknownMovie, "Unknown Movie")),
+                rootFolder,
+                downloadId,
+                null);
+        }
+
         private bool SceneSource(Movie movie, string folder)
         {
             return !(movie.Path.PathEquals(folder) || movie.Path.IsParentPath(folder));
@@ -364,7 +423,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
             item.DownloadId = downloadId;
 
             item.Quality = decision.LocalMovie.Quality;
-            item.Size = _diskProvider.GetFileSize(decision.LocalMovie.Path);
+            item.Size = GetItemSize(decision.LocalMovie.Path);
+            item.DiscType = decision.LocalMovie.DiscType;
             item.Languages = decision.LocalMovie.Languages;
             item.ReleaseGroup = decision.LocalMovie.ReleaseGroup;
             item.Rejections = decision.Rejections;
@@ -394,7 +454,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
             item.Quality = movieFile.Quality;
             item.Languages = movieFile.Languages;
             item.IndexerFlags = (int)movieFile.IndexerFlags;
-            item.Size = _diskProvider.GetFileSize(item.Path);
+            item.Size = GetItemSize(item.Path);
+            item.DiscType = movieFile.DiscType;
             item.Rejections = Enumerable.Empty<ImportRejection>();
             item.MovieFileId = movieFile.Id;
             item.CustomFormats = _formatCalculator.ParseCustomFormat(movieFile, movie);
@@ -429,7 +490,8 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Manual
                     Languages = file.Languages,
                     IndexerFlags = (IndexerFlags)file.IndexerFlags,
                     Movie = movie,
-                    Size = 0
+                    Size = 0,
+                    DiscType = _discPathService.GetDiscType(file.Path)
                 };
 
                 if (file.DownloadId.IsNotNullOrWhiteSpace())

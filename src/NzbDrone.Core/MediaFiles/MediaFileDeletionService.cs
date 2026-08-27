@@ -28,6 +28,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileService _mediaFileService;
         private readonly IMovieService _movieService;
         private readonly IConfigService _configService;
+        private readonly IDiscPathService _discPathService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
 
@@ -36,6 +37,7 @@ namespace NzbDrone.Core.MediaFiles
                                         IMediaFileService mediaFileService,
                                         IMovieService movieService,
                                         IConfigService configService,
+                                        IDiscPathService discPathService,
                                         IEventAggregator eventAggregator,
                                         Logger logger)
         {
@@ -44,6 +46,7 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileService = mediaFileService;
             _movieService = movieService;
             _configService = configService;
+            _discPathService = discPathService;
             _eventAggregator = eventAggregator;
             _logger = logger;
         }
@@ -65,7 +68,22 @@ namespace NzbDrone.Core.MediaFiles
                 throw new NzbDroneClientException(HttpStatusCode.Conflict, "Movie's root folder ({0}) is empty. Rescan will not update movies as a failsafe.", rootFolder);
             }
 
-            if (_diskProvider.FolderExists(movie.Path) && _diskProvider.FileExists(fullPath))
+            if (movieFile.IsDiscFolder && _diskProvider.FolderExists(movie.Path) && _diskProvider.FolderExists(fullPath))
+            {
+                _logger.Info("Deleting disc structure: {0}", fullPath);
+
+                try
+                {
+                    var discSet = _discPathService.GetDiscSetPaths(movie.Path, fullPath);
+                    _recycleBinProvider.DeleteDiscSet(discSet, _diskProvider.GetParentFolder(movie.Path).GetRelativePath(movie.Path));
+                }
+                catch (Exception e)
+                {
+                    _logger.Error(e, "Unable to delete disc structure");
+                    throw new NzbDroneClientException(HttpStatusCode.InternalServerError, "Unable to delete disc structure");
+                }
+            }
+            else if (_diskProvider.FolderExists(movie.Path) && _diskProvider.FileExists(fullPath))
             {
                 _logger.Info("Deleting movie file: {0}", fullPath);
 
@@ -133,6 +151,14 @@ namespace NzbDrone.Core.MediaFiles
             {
                 var movie = message.MovieFile.Movie;
                 var moviePath = movie.Path;
+
+                // Never prune inside a movie folder that still holds a disc structure -
+                // BDMV/META, JAR and AUXDATA are legally empty
+                if (_diskProvider.FolderExists(moviePath) && _discPathService.ContainsDiscPayload(moviePath))
+                {
+                    return;
+                }
+
                 var folder = message.MovieFile.Path.GetParentPath();
 
                 while (moviePath.IsParentPath(folder))

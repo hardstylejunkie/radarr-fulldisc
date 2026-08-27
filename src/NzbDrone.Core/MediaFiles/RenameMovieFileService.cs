@@ -30,6 +30,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IEventAggregator _eventAggregator;
         private readonly IBuildFileNames _filenameBuilder;
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly Logger _logger;
 
         public RenameMovieFileService(IMovieService movieService,
@@ -38,6 +39,7 @@ namespace NzbDrone.Core.MediaFiles
                                       IEventAggregator eventAggregator,
                                       IBuildFileNames filenameBuilder,
                                       IDiskProvider diskProvider,
+                                      IDiscPathService discPathService,
                                       Logger logger)
         {
             _movieService = movieService;
@@ -46,6 +48,7 @@ namespace NzbDrone.Core.MediaFiles
             _eventAggregator = eventAggregator;
             _filenameBuilder = filenameBuilder;
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _logger = logger;
         }
 
@@ -67,6 +70,12 @@ namespace NzbDrone.Core.MediaFiles
         {
             foreach (var file in files)
             {
+                // Disc structures are never renamed (and BuildFilePath throws on their empty extension)
+                if (file.IsDiscFolder)
+                {
+                    continue;
+                }
+
                 var movieFilePath = Path.Combine(movie.Path, file.RelativePath);
 
                 var newName = _filenameBuilder.BuildFileName(movie, file);
@@ -92,6 +101,12 @@ namespace NzbDrone.Core.MediaFiles
 
             foreach (var movieFile in movieFiles)
             {
+                if (movieFile.IsDiscFolder)
+                {
+                    _logger.Debug("Skipping rename of disc structure: {0}", movieFile);
+                    continue;
+                }
+
                 var previousRelativePath = movieFile.RelativePath;
                 var previousPath = Path.Combine(movie.Path, movieFile.RelativePath);
 
@@ -129,7 +144,11 @@ namespace NzbDrone.Core.MediaFiles
 
             if (renamed.Any())
             {
-                _diskProvider.RemoveEmptySubfolders(movie.Path);
+                // Disc structures legally contain empty folders - never prune around them
+                if (!_discPathService.ContainsDiscPayload(movie.Path))
+                {
+                    _diskProvider.RemoveEmptySubfolders(movie.Path);
+                }
 
                 _eventAggregator.PublishEvent(new MovieRenamedEvent(movie, renamed));
             }

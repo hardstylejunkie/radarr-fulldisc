@@ -205,6 +205,12 @@ namespace NzbDrone.Core.MediaFiles
             {
                 foreach (var videoFile in videoFiles)
                 {
+                    // Disc payload roots are folders; the lock check only applies to files
+                    if (_diskProvider.FolderExists(videoFile))
+                    {
+                        continue;
+                    }
+
                     if (_diskProvider.IsFileLocked(videoFile))
                     {
                         return new List<ImportResult>
