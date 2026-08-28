@@ -26,6 +26,14 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Aggregation.Aggregators.Augmenter
                 return null;
             }
 
+            // Disc MediaInfo comes from the main feature stream (2160p for a UHD disc), but
+            // disc quality must resolve to BR-DISK/DVD-R via AugmentQualityFromDiscType -
+            // an equal-confidence 2160 here would win the merge and land on Unknown.
+            if (localMovie.IsDiscFolder)
+            {
+                return null;
+            }
+
             var width = localMovie.MediaInfo.Width;
             var height = localMovie.MediaInfo.Height;
             var source = QualitySource.UNKNOWN;

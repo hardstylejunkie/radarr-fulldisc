@@ -37,7 +37,8 @@ namespace NzbDrone.Core.HealthCheck.Checks
         {
             Master,
             Develop,
-            Nightly
+            Nightly,
+            Fulldisc
         }
     }
 }

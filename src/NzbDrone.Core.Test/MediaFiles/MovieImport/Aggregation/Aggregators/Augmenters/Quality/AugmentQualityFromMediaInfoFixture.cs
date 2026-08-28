@@ -1,6 +1,7 @@
 using FizzWare.NBuilder;
 using FluentAssertions;
 using NUnit.Framework;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.MediaInfo;
 using NzbDrone.Core.MediaFiles.MovieImport.Aggregation.Aggregators.Augmenters.Quality;
 using NzbDrone.Core.Parser;
@@ -17,6 +18,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport.Aggregation.Aggregators.Augm
         public void should_return_null_if_media_info_is_null()
         {
             var localMovie = Builder<LocalMovie>.CreateNew()
+                                                    .With(l => l.DiscType = DiscType.None)
                                                     .With(l => l.MediaInfo = null)
                                                     .Build();
 
@@ -31,6 +33,25 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport.Aggregation.Aggregators.Augm
                                                    .Build();
 
             var localMovie = Builder<LocalMovie>.CreateNew()
+                                                    .With(l => l.DiscType = DiscType.None)
+                                                    .With(l => l.MediaInfo = mediaInfo)
+                                                    .Build();
+
+            Subject.AugmentQuality(localMovie, null).Should().Be(null);
+        }
+
+        [Test]
+        public void should_return_null_for_disc_items_even_with_media_info()
+        {
+            // Disc MediaInfo is probed from the 2160p main stream, but disc quality must
+            // resolve via AugmentQualityFromDiscType (BLURAY/1080/BRDISK) or it lands on Unknown
+            var mediaInfo = Builder<MediaInfoModel>.CreateNew()
+                                                   .With(m => m.Width = 3840)
+                                                   .With(m => m.Height = 2160)
+                                                   .Build();
+
+            var localMovie = Builder<LocalMovie>.CreateNew()
+                                                    .With(l => l.DiscType = DiscType.BlurayFolder)
                                                     .With(l => l.MediaInfo = mediaInfo)
                                                     .Build();
 
@@ -62,6 +83,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport.Aggregation.Aggregators.Augm
                                                    .Build();
 
             var localMovie = Builder<LocalMovie>.CreateNew()
+                                                    .With(l => l.DiscType = DiscType.None)
                                                     .With(l => l.MediaInfo = mediaInfo)
                                                     .Build();
 
@@ -82,6 +104,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport.Aggregation.Aggregators.Augm
                 .Build();
 
             var localMovie = Builder<LocalMovie>.CreateNew()
+                                                    .With(l => l.DiscType = DiscType.None)
                 .With(l => l.MediaInfo = mediaInfo)
                 .Build();
 
@@ -102,6 +125,7 @@ namespace NzbDrone.Core.Test.MediaFiles.MovieImport.Aggregation.Aggregators.Augm
                 .Build();
 
             var localMovie = Builder<LocalMovie>.CreateNew()
+                                                    .With(l => l.DiscType = DiscType.None)
                 .With(l => l.MediaInfo = mediaInfo)
                 .Build();
 
