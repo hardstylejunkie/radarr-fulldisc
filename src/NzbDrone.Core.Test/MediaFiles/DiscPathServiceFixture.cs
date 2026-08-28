@@ -256,6 +256,43 @@ namespace NzbDrone.Core.Test.MediaFiles
         }
 
         [Test]
+        public void get_main_video_file_should_return_largest_m2ts()
+        {
+            var payload = Path.Combine(_moviePath, "BDMV");
+            var small = Path.Combine(payload, "STREAM", "00001.m2ts");
+            var big = Path.Combine(payload, "STREAM", "00800.m2ts");
+            var other = Path.Combine(payload, "index.bdmv");
+
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.FolderExists(payload)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.GetFiles(payload, true)).Returns(new[] { other, small, big });
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.GetFileSize(small)).Returns(100);
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.GetFileSize(big)).Returns(5000);
+
+            Subject.GetMainVideoFile(payload, DiscType.BlurayFolder).Should().Be(big);
+        }
+
+        [Test]
+        public void get_main_video_file_should_return_largest_vob_for_dvd()
+        {
+            var payload = Path.Combine(_moviePath, "VIDEO_TS");
+            var menu = Path.Combine(payload, "VIDEO_TS.VOB");
+            var feature = Path.Combine(payload, "VTS_01_1.VOB");
+
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.FolderExists(payload)).Returns(true);
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.GetFiles(payload, true)).Returns(new[] { menu, feature });
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.GetFileSize(menu)).Returns(50);
+            Mocker.GetMock<IDiskProvider>().Setup(s => s.GetFileSize(feature)).Returns(9000);
+
+            Subject.GetMainVideoFile(payload, DiscType.DvdFolder).Should().Be(feature);
+        }
+
+        [Test]
+        public void get_main_video_file_should_return_null_for_iso()
+        {
+            Subject.GetMainVideoFile(Path.Combine(_moviePath, "Movie.2022.iso"), DiscType.Iso).Should().BeNull();
+        }
+
+        [Test]
         public void contains_disc_payload_should_be_false_without_discs()
         {
             GivenFolder(_moviePath);

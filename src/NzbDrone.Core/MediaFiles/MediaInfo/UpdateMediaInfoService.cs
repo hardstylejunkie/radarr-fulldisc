@@ -19,18 +19,21 @@ namespace NzbDrone.Core.MediaFiles.MediaInfo
     public class UpdateMediaInfoService : IUpdateMediaInfo, IHandle<MovieScannedEvent>
     {
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly IMediaFileService _mediaFileService;
         private readonly IVideoFileInfoReader _videoFileInfoReader;
         private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public UpdateMediaInfoService(IDiskProvider diskProvider,
+                                IDiscPathService discPathService,
                                 IMediaFileService mediaFileService,
                                 IVideoFileInfoReader videoFileInfoReader,
                                 IConfigService configService,
                                 Logger logger)
         {
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _mediaFileService = mediaFileService;
             _videoFileInfoReader = videoFileInfoReader;
             _configService = configService;
@@ -47,9 +50,8 @@ namespace NzbDrone.Core.MediaFiles.MediaInfo
 
             var allMediaFiles = _mediaFileService.GetFilesByMovie(message.Movie.Id);
             var filteredMediaFiles = allMediaFiles.Where(c =>
-                !c.IsDiscFolder &&
-                (c.MediaInfo == null ||
-                c.MediaInfo.SchemaRevision < VideoFileInfoReader.MINIMUM_MEDIA_INFO_SCHEMA_REVISION)).ToList();
+                c.MediaInfo == null ||
+                c.MediaInfo.SchemaRevision < VideoFileInfoReader.MINIMUM_MEDIA_INFO_SCHEMA_REVISION).ToList();
 
             foreach (var mediaFile in filteredMediaFiles)
             {
@@ -70,15 +72,20 @@ namespace NzbDrone.Core.MediaFiles.MediaInfo
 
         public bool UpdateMediaInfo(MovieFile movieFile, Movie movie)
         {
-            // ffprobe never touches disc structures; their MediaInfo stays null by design
-            if (movieFile.IsDiscFolder)
-            {
-                return false;
-            }
-
             var path = movieFile.Path.IsNotNullOrWhiteSpace() ? movieFile.Path : Path.Combine(movie.Path, movieFile.RelativePath);
 
-            if (!_diskProvider.FileExists(path))
+            if (movieFile.IsDiscFolder)
+            {
+                // Probe the disc's main feature stream instead of the payload folder
+                path = _discPathService.GetMainVideoFile(path, movieFile.DiscType);
+
+                if (path == null)
+                {
+                    _logger.Debug("Can't update MediaInfo for disc '{0}' - no main video stream found", movieFile.RelativePath);
+                    return false;
+                }
+            }
+            else if (!_diskProvider.FileExists(path))
             {
                 _logger.Debug("Can't update MediaInfo because '{0}' does not exist", path);
                 return false;

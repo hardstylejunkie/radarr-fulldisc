@@ -21,18 +21,21 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Aggregation
     {
         private readonly IEnumerable<IAggregateLocalMovie> _augmenters;
         private readonly IDiskProvider _diskProvider;
+        private readonly IDiscPathService _discPathService;
         private readonly IVideoFileInfoReader _videoFileInfoReader;
         private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public AggregationService(IEnumerable<IAggregateLocalMovie> augmenters,
                                  IDiskProvider diskProvider,
+                                 IDiscPathService discPathService,
                                  IVideoFileInfoReader videoFileInfoReader,
                                  IConfigService configService,
                                  Logger logger)
         {
             _augmenters = augmenters.OrderBy(a => a.Order).ToList();
             _diskProvider = diskProvider;
+            _discPathService = discPathService;
             _videoFileInfoReader = videoFileInfoReader;
             _configService = configService;
             _logger = logger;
@@ -58,6 +61,16 @@ namespace NzbDrone.Core.MediaFiles.MovieImport.Aggregation
             if (isMediaFile && (!localMovie.ExistingFile || _configService.EnableMediaInfo))
             {
                 localMovie.MediaInfo = _videoFileInfoReader.GetMediaInfo(localMovie.Path);
+            }
+            else if (localMovie.IsDiscFolder && (!localMovie.ExistingFile || _configService.EnableMediaInfo))
+            {
+                // Probe the main feature stream; the disc structure itself is never touched
+                var mainVideoFile = _discPathService.GetMainVideoFile(localMovie.Path, localMovie.DiscType);
+
+                if (mainVideoFile != null)
+                {
+                    localMovie.MediaInfo = _videoFileInfoReader.GetMediaInfo(mainVideoFile);
+                }
             }
 
             foreach (var augmenter in _augmenters)

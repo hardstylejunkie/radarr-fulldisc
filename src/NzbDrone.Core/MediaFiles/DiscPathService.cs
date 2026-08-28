@@ -15,6 +15,7 @@ namespace NzbDrone.Core.MediaFiles
         bool ContainsDiscPayload(string folderPath);
         bool TryGetPayloadPath(string folderPath, out string payloadPath, out DiscType discType);
         List<string> GetDiscSetPaths(string moviePath, string payloadPath);
+        string GetMainVideoFile(string payloadPath, DiscType discType);
     }
 
     public class DiscPathService : IDiscPathService
@@ -236,6 +237,60 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             return set;
+        }
+
+        // The disc's main feature stream (largest .m2ts / .VOB): probing it with ffprobe
+        // gives real MediaInfo for a disc without ever touching the structure.
+        public string GetMainVideoFile(string payloadPath, DiscType discType)
+        {
+            string extension;
+
+            switch (discType)
+            {
+                case DiscType.BlurayFolder:
+                    extension = ".m2ts";
+                    break;
+                case DiscType.DvdFolder:
+                    extension = ".vob";
+                    break;
+                default:
+                    return null;
+            }
+
+            if (!_diskProvider.FolderExists(payloadPath))
+            {
+                return null;
+            }
+
+            string mainFile = null;
+            long mainSize = -1;
+
+            foreach (var file in _diskProvider.GetFiles(payloadPath, true))
+            {
+                if (!extension.Equals(Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                long size;
+
+                try
+                {
+                    size = _diskProvider.GetFileSize(file);
+                }
+                catch (IOException)
+                {
+                    continue;
+                }
+
+                if (size > mainSize)
+                {
+                    mainSize = size;
+                    mainFile = file;
+                }
+            }
+
+            return mainFile;
         }
 
         private bool HasMarkerFile(string folderPath, string markerName)
